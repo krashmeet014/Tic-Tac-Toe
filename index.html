@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tic Tac Toe V3 - Multiplayer</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --glass: rgba(255, 255, 255, 0.1);
+            --accent: #38bdf8;
+            --x-color: #f43f5e;
+            --o-color: #10b981;
+        }
+
+        body {
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: radial-gradient(circle at top left, #1e293b, #0f172a);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: white;
+            overflow: hidden;
+        }
+
+        .glass-container {
+            background: var(--glass);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 2.5rem;
+            border-radius: 24px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            text-align: center;
+            width: 350px;
+            position: relative;
+        }
+
+        h1 { margin-top: 0; font-weight: 800; }
+        .v3 { color: var(--accent); font-size: 0.9rem; }
+
+        input {
+            width: 90%;
+            padding: 14px;
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.2);
+            background: rgba(0,0,0,0.4);
+            color: white;
+            margin-bottom: 20px;
+            font-size: 1rem;
+            outline: none;
+        }
+
+        button {
+            background: var(--accent);
+            color: #0f172a;
+            border: none;
+            padding: 14px 28px;
+            border-radius: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            width: 100%;
+            font-size: 1rem;
+        }
+
+        button:hover { transform: translateY(-3px); box-shadow: 0 10px 20px rgba(56, 189, 248, 0.3); }
+        button:active { transform: translateY(0); }
+
+        .hidden { display: none !important; }
+
+        /* Game UI */
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+        }
+
+        .player-pill {
+            font-size: 0.85rem;
+            padding: 8px 12px;
+            border-radius: 12px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid transparent;
+            transition: 0.3s;
+        }
+
+        .player-pill.active {
+            background: rgba(56, 189, 248, 0.1);
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 25px;
+        }
+
+        .cell {
+            aspect-ratio: 1;
+            background: rgba(255,255,255,0.05);
+            border-radius: 16px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2.5rem;
+            font-weight: 800;
+            cursor: pointer;
+            transition: 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .cell:hover { background: rgba(255,255,255,0.15); transform: scale(1.05); }
+        .cell.x { color: var(--x-color); }
+        .cell.o { color: var(--o-color); }
+
+        #share-btn {
+            background: transparent;
+            border: 1px solid var(--accent);
+            color: var(--accent);
+            margin-top: 10px;
+        }
+
+        #turn-text { margin-top: 15px; font-weight: 600; color: #94a3b8; }
+    </style>
+</head>
+<body>
+
+    <div class="glass-container">
+        <div id="login-screen">
+            <h1>Tic Tac Toe <span class="v3">V3</span></h1>
+            <p style="color: #94a3b8; margin-bottom: 20px;">Enter your name to start</p>
+            <input type="text" id="player-name" placeholder="Your Name" autocomplete="off">
+            <button id="start-btn">Enter Arena</button>
+        </div>
+
+        <div id="game-ui" class="hidden">
+            <div class="status-bar">
+                <div id="p1-display" class="player-pill active">Player 1 (X)</div>
+                <div id="p2-display" class="player-pill">Opponent (O)</div>
+            </div>
+
+            <div class="board" id="board">
+                <div class="cell" data-index="0"></div>
+                <div class="cell" data-index="1"></div>
+                <div class="cell" data-index="2"></div>
+                <div class="cell" data-index="3"></div>
+                <div class="cell" data-index="4"></div>
+                <div class="cell" data-index="5"></div>
+                <div class="cell" data-index="6"></div>
+                <div class="cell" data-index="7"></div>
+                <div class="cell" data-index="8"></div>
+            </div>
+
+            <p id="turn-text">Your turn!</p>
+            <button id="share-btn">🔗 Share Game Link</button>
+        </div>
+    </div>
+
+    <audio id="move-sound" src="https://assets.mixkit.co/active_storage/sfx/2571/2571-preview.mp3" preload="auto"></audio>
+    <audio id="win-sound" src="https://assets.mixkit.co/active_storage/sfx/1435/1435-preview.mp3" preload="auto"></audio>
+
+    <script>
+        // Use DOMContentLoaded to ensure elements exist before script runs
+        document.addEventListener('DOMContentLoaded', () => {
+            const loginScreen = document.getElementById('login-screen');
+            const gameUI = document.getElementById('game-ui');
+            const startBtn = document.getElementById('start-btn');
+            const playerNameInput = document.getElementById('player-name');
+            const cells = document.querySelectorAll('.cell');
+            const moveSound = document.getElementById('move-sound');
+            const winSound = document.getElementById('win-sound');
+            const turnText = document.getElementById('turn-text');
+
+            let playerName = "";
+            let currentPlayer = "X";
+            let gameState = ["", "", "", "", "", "", "", "", ""];
+            let gameActive = true;
+
+            // Start Game Logic
+            startBtn.onclick = () => {
+                const val = playerNameInput.value.trim();
+                if (val === "") {
+                    alert("Please enter your name!");
+                    return;
+                }
+                playerName = val;
+                loginScreen.classList.add('hidden');
+                gameUI.classList.remove('hidden');
+                document.getElementById('p1-display').innerText = `${playerName} (X)`;
+            };
+
+            // Audio Helper
+            function playSfx(type) {
+                if(type === 'move') {
+                    moveSound.currentTime = 0;
+                    moveSound.play().catch(e => console.log("Sound blocked by browser"));
+                } else {
+                    winSound.currentTime = 0;
+                    winSound.play().catch(e => console.log("Sound blocked by browser"));
+                }
+            }
+
+            const winConditions = [
+                [0, 1, 2], [3, 4, 5], [6, 7, 8],
+                [0, 3, 6], [1, 4, 7], [2, 5, 8],
+                [0, 4, 8], [2, 4, 6]
+            ];
+
+            function checkWinner() {
+                for (let cond of winConditions) {
+                    const [a, b, c] = cond;
+                    if (gameState[a] && gameState[a] === gameState[b] && gameState[a] === gameState[c]) {
+                        return gameState[a];
+                    }
+                }
+                return gameState.includes("") ? null : "Draw";
+            }
+
+            cells.forEach(cell => {
+                cell.addEventListener('click', (e) => {
+                    const idx = e.target.getAttribute('data-index');
+
+                    if (gameState[idx] !== "" || !gameActive) return;
+
+                    gameState[idx] = currentPlayer;
+                    e.target.innerText = currentPlayer;
+                    e.target.classList.add(currentPlayer.toLowerCase());
+                    playSfx('move');
+
+                    const result = checkWinner();
+                    if (result) {
+                        gameActive = false;
+                        if (result === "Draw") {
+                            turnText.innerText = "It's a Draw!";
+                        } else {
+                            turnText.innerText = `${result === 'X' ? playerName : 'Opponent'} Wins!`;
+                            playSfx('win');
+                        }
+                        return;
+                    }
+
+                    currentPlayer = currentPlayer === "X" ? "O" : "X";
+                    document.getElementById('p1-display').classList.toggle('active', currentPlayer === "X");
+                    document.getElementById('p2-display').classList.toggle('active', currentPlayer === "O");
+                    turnText.innerText = currentPlayer === "X" ? "Your turn!" : "Opponent's turn...";
+                });
+            });
+
+            document.getElementById('share-btn').onclick = () => {
+                navigator.clipboard.writeText(window.location.href);
+                alert("Game link copied to clipboard!");
+            };
+        });
+    </script>
+</body>
+</html>
